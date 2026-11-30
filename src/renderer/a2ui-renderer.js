@@ -194,11 +194,25 @@ window.createA2uiRenderer = function (state, fireAction, options = {}) {
     sandboxRpc(args) {
       if (typeof fetch !== "function") return null;
       const payload = args || {};
-      // Resolve @path/@local refs in arguments before POSTing.
-      const resolved = {};
-      for (const [k, v] of Object.entries(payload)) {
-        resolved[k] = resolveDynamic(v);
+      // Deep-resolve @path/@local refs in nested objects before POSTing.
+      // resolveDynamic only handles top-level @path bindings (single-key objects);
+      // sandboxRpc args often have nested objects like {arguments: {text: {@path: "/echo/input"}}}.
+      function deepResolve(v) {
+        if (v == null || typeof v !== "object") return v;
+        const keys = Object.keys(v);
+        // @path/@local binding: resolve from the data model.
+        if (keys.length === 1 && (keys[0] === "@path" || keys[0] === "@local") && typeof v[keys[0]] === "string") {
+          const binding = getBinding(v);
+          if (!binding) return v;
+          const r = read(binding.source, binding.path);
+          return r == null ? null : (typeof r === "object" ? JSON.parse(JSON.stringify(r)) : r);
+        }
+        // Recursively resolve nested objects.
+        const out = {};
+        for (const [k, val] of Object.entries(v)) out[k] = deepResolve(val);
+        return out;
       }
+      const resolved = deepResolve(payload);
       fetch("/a2ui/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

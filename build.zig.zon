@@ -1,6 +1,6 @@
 .{
     .name = .a2ui,
-    .version = "0.3.3",
+    .version = "0.3.4",
     .fingerprint = 0xe3172acbb29b84f1,
     .minimum_zig_version = "0.17.1",
     .paths = .{
